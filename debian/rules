@@ -1,0 +1,61 @@
+#!/usr/bin/make -f
+DEB_HOST_ARCH ?= $(shell dpkg-architecture -qDEB_HOST_ARCH)
+CROC_VERSION := $(shell dpkg-parsechangelog -S Version | sed 's/[-~].*//')
+UPSTREAM_URL := https://github.com/schollz/croc/releases/download/v$(CROC_VERSION)
+CHECKSUMS := croc_v$(CROC_VERSION)_checksums.txt
+# Upstream's own .deb for this arch is unpacked here (see build_debian.sh)
+CROC_RELEASE := croc-upstream-$(DEB_HOST_ARCH)
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+
+# Upstream's .deb is named croc_<ver>-<rev>_<arch>.deb with Debian's arch
+# spellings; the exact name and its SHA-256 come from the release's checksums file.
+override_dh_auto_build:
+	@set -e; \
+	case "$(DEB_HOST_ARCH)" in \
+		amd64|arm64|armel|armhf|i386|riscv64) ;; \
+		*) echo "Unsupported architecture: $(DEB_HOST_ARCH)"; exit 1 ;; \
+	esac; \
+	wget -q "$(UPSTREAM_URL)/$(CHECKSUMS)"; \
+	deb=$$(grep -oE "croc_$$(echo $(CROC_VERSION) | sed 's/\./\\./g')-[0-9]+_$(DEB_HOST_ARCH)\.deb$$" "$(CHECKSUMS)" | head -n 1); \
+	[ -n "$$deb" ] || { echo "No croc .deb for $(DEB_HOST_ARCH) in $(CHECKSUMS)"; exit 1; }; \
+	echo "Downloading $$deb..."; \
+	wget -q "$(UPSTREAM_URL)/$$deb"; \
+	grep -E "^[0-9a-f]{64}  $$deb$$" "$(CHECKSUMS)" | sha256sum -c -; \
+	dpkg-deb -x "$$deb" "$(CROC_RELEASE)"; \
+	rm -f "$$deb" "$(CHECKSUMS)"; \
+	[ -f "$(CROC_RELEASE)/usr/bin/croc" ] || { echo "Unexpected package layout: $(CROC_RELEASE)/usr/bin/croc not found"; exit 1; }
+
+# Binary, man page, completions and third-party notices from upstream's .deb.
+# zsh's completion moves from site-functions (not on Debian's fpath) to
+# vendor-completions.
+override_dh_auto_install:
+	install -D -m 755 "$(CROC_RELEASE)/usr/bin/croc" debian/croc/usr/bin/croc
+	install -D -m 644 "$(CROC_RELEASE)/usr/share/man/man1/croc.1.gz" debian/croc/usr/share/man/man1/croc.1.gz
+	install -D -m 644 "$(CROC_RELEASE)/usr/share/bash-completion/completions/croc" debian/croc/usr/share/bash-completion/completions/croc
+	install -D -m 644 "$(CROC_RELEASE)/usr/share/zsh/site-functions/_croc" debian/croc/usr/share/zsh/vendor-completions/_croc
+	install -D -m 644 "$(CROC_RELEASE)/usr/share/fish/vendor_completions.d/croc.fish" debian/croc/usr/share/fish/vendor_completions.d/croc.fish
+	for f in THIRD_PARTY_NOTICES.md THIRD_PARTY_LICENSES.txt wordlists-LICENSE.txt; do \
+		install -D -m 644 "$(CROC_RELEASE)/usr/share/doc/croc/$$f" "debian/croc/usr/share/doc/croc/$$f"; \
+	done
+
+override_dh_auto_test:
+
+override_dh_auto_clean:
+	rm -rf croc-upstream-* croc_*.deb croc_v*_checksums.txt || true
+
+# Prebuilt static upstream binary: keep it as shipped
+override_dh_strip:
+
+override_dh_dwz:
+
+override_dh_shlibdeps:
+
+override_dh_makeshlibs:
+
+# Already gzipped by upstream; the rest of /usr/share/doc stays as shipped
+override_dh_compress:
+	dh_compress -X.md -X.txt

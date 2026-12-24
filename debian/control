@@ -1,0 +1,28 @@
+Source: croc
+Section: utils
+Priority: optional
+Maintainer: Dario Griffo <dariogriffo@gmail.com>
+Build-Depends: debhelper-compat (= 13), wget, ca-certificates
+Standards-Version: 4.6.2
+Homepage: https://github.com/schollz/croc
+Rules-Requires-Root: no
+
+Package: croc
+Architecture: amd64 arm64 armel armhf i386 riscv64
+Depends: ${misc:Depends}, ca-certificates
+Description: easily and securely send files and folders between computers
+ croc sends files, folders and text from one computer to another using a
+ short code phrase, with end-to-end encryption (PAKE). Run "croc send FILE"
+ on one machine and type the printed code on the other. Transfers resume
+ when interrupted, work through NAT and firewalls, and can use a proxy.
+ .
+ By default both sides meet on one of the public relays run by upstream
+ (croc.schollz.com, *.getcroc.com); the data stays end-to-end encrypted.
+ Run "croc relay" to host your own relay and point both sides at it with
+ --relay HOST:PORT (or CROC_RELAY), or use --local to stay on the local
+ network.
+ .
+ Updates come through apt: "croc update" refuses to touch /usr/bin/croc,
+ and --no-update-check (or CROC_NO_UPDATE_CHECK=1) skips the version
+ check on send and receive. Shell completions for bash, zsh and fish and a
+ man page are included.
